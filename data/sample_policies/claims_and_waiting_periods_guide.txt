@@ -1,0 +1,19 @@
+FICTIONAL DEMONSTRATION DATA — NOT A REAL INSURER POLICY OR INSURANCE DEKHO DOCUMENT
+
+TITLE: Synthetic Claims, Waiting Periods & Relationship Manager Escalation Guide
+
+1. QUICK COMPARISON OF WAITING PERIODS (SYNTHETIC)
+- Shield Plus Health: Initial 30 days | Specific illness 24 months | Pre-existing disease (PED) 36 months.
+- Care Essential Health: Initial 30 days | Specific illness 24 months | Pre-existing disease (PED) 24 months.
+- Pure Protect Term: Suicide exclusion applies for 12 months from commencement or revival.
+- Motor Comprehensive: Immediate accidental coverage once active; 30-day waiting rules do not apply to motor accidents.
+
+2. MANDATORY HUMAN ESCALATION RULES
+- Any question where the knowledge base lacks supporting policy wording must be escalated to a licensed employee.
+- Never promise 100% claim approval, guaranteed investment returns, or binding coverage offers.
+- Never store passwords, OTPs, CVVs, payment card numbers, Aadhaar numbers, or PAN numbers in customer memory.
+- Every follow-up email, WhatsApp message, or call script draft must remain in draft status until approved by a relationship manager.
+
+3. REIMBURSEMENT VS CASHLESS SUMMARY
+- Cashless: Pre-authorization filed at network hospital or garage; insurer settles approved bill directly minus co-pay, consumables, or deductibles.
+- Reimbursement: Customer pays hospital/garage first and submits itemized bills, prescriptions, reports, and claim form within policy deadline (15 to 30 days depending on plan).
