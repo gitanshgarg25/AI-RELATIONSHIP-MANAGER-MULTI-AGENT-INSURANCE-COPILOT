@@ -40,11 +40,11 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title=settings.app_name,
-    version="1.0.0",
+    title="AI Insurance Assistant — Relationship Manager Copilot",
+    version="2.0.0",
     description=(
-        "Multi-agent insurance relationship manager copilot built with LangGraph, FastAPI, "
-        "ChromaDB, SQLAlchemy, and Streamlit. Uses clearly labelled synthetic demonstration data."
+        "Single-assistant insurance relationship manager application built with FastAPI, "
+        "ChromaDB RAG, SQLAlchemy/SQLite, tool calling, and Streamlit using fictional demonstration data."
     ),
     lifespan=lifespan,
 )

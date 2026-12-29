@@ -80,14 +80,13 @@ def delete_customer(
 @router.post("/{customer_id}/memory", response_model=MemoryItemOut, status_code=status.HTTP_201_CREATED)
 def add_memory_item(customer_id: str, payload: MemoryItemCreate, db: Session = Depends(get_db)):
     mgr = MemoryManager(db)
-    item, err = mgr.upsert_memory_item(
+    item, err = mgr.upsert_note(
         customer_id=customer_id,
         memory_key=payload.memory_key,
         memory_value=payload.memory_value,
         category=payload.category,
         source=payload.source,
         customer_approved=payload.customer_approved,
-        actor="rm_api",
     )
     if err:
         raise HTTPException(status_code=400, detail=err)
@@ -106,9 +105,9 @@ def update_memory_item(
     if not item:
         raise HTTPException(status_code=404, detail="Memory item not found.")
     if payload.memory_value is not None:
-        from app.memory.memory_manager import is_sensitive_memory
+        from app.memory.memory_manager import is_sensitive_entry
 
-        blocked, reason = is_sensitive_memory(item.memory_key, payload.memory_value)
+        blocked, reason = is_sensitive_entry(item.memory_key, payload.memory_value)
         if blocked:
             raise HTTPException(status_code=400, detail=reason)
         item.memory_value = payload.memory_value
@@ -129,5 +128,5 @@ def delete_memory_item(
     db: Session = Depends(get_db),
 ):
     mgr = MemoryManager(db)
-    if not mgr.delete_memory_item(customer_id, memory_id):
+    if not mgr.delete_note(customer_id, memory_id):
         raise HTTPException(status_code=404, detail="Memory item not found.")

@@ -1,4 +1,4 @@
-"""Chat and conversation history endpoints powered by LangGraph."""
+"""Chat and conversation history endpoints powered by the single AI Insurance Assistant."""
 
 from datetime import datetime, timezone
 from typing import List
@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import verify_api_access
 from app.database.session import get_db
-from app.graph.workflow import run_copilot_workflow
 from app.models.entities import Conversation, Customer, Message
 from app.schemas.api_schemas import (
     ChatRequest,
@@ -16,8 +15,9 @@ from app.schemas.api_schemas import (
     ConversationDetailOut,
     ConversationOut,
 )
+from app.services.assistant_service import ask_insurance_assistant
 
-router = APIRouter(prefix="/api/chat", tags=["AI Copilot Chat"], dependencies=[Depends(verify_api_access)])
+router = APIRouter(prefix="/api/chat", tags=["AI Insurance Assistant"], dependencies=[Depends(verify_api_access)])
 
 
 @router.post("", response_model=ChatResponse)
@@ -47,58 +47,51 @@ def send_chat_message(payload: ChatRequest, db: Session = Depends(get_db)) -> Ch
         convo.customer_id = payload.customer_id
         db.commit()
 
-    user_msg = Message(
-        conversation_id=convo.id,
-        role="user",
-        content=payload.message,
-        mode="user",
-    )
-    db.add(user_msg)
+    db.add(Message(conversation_id=convo.id, role="user", content=payload.message, mode="user"))
     db.commit()
 
-    state = run_copilot_workflow(
+    result = ask_insurance_assistant(
         db=db,
-        user_message=payload.message,
+        message=payload.message,
         conversation_id=convo.id,
         customer_id=payload.customer_id or convo.customer_id,
-        channel_mode=payload.channel_mode,
-        save_memory_consent=payload.save_memory_consent,
     )
 
     assistant_msg = Message(
         conversation_id=convo.id,
         role="assistant",
-        content=state.get("final_response", ""),
-        agent_trace=state.get("agent_trace", []),
-        citations=state.get("citations", []),
-        tool_calls=state.get("tool_calls", []),
-        guardrail_report=state.get("guardrail_report", {}),
-        mode=state.get("mode", "demonstration"),
-        requires_human_approval=bool(state.get("requires_human_approval", False)),
+        content=result["response"],
+        agent_trace=[],
+        citations=result["citations"],
+        tool_calls=result["tools_used"],
+        guardrail_report=result["support_check"],
+        mode=result["mode"],
+        requires_human_approval=bool(result["requires_review"]),
     )
     db.add(assistant_msg)
     convo.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(assistant_msg)
 
+    followup_draft = result.get("followup_draft")
     return ChatResponse(
         conversation_id=convo.id,
         message_id=assistant_msg.id,
         customer_id=convo.customer_id,
-        response=state.get("final_response", ""),
-        intent=state.get("intent", "unknown"),
-        mode=state.get("mode", "demonstration"),
-        llm_provider=state.get("llm_provider", "demo"),
-        extracted_context=state.get("extracted_context", {}),
-        missing_information=state.get("missing_information", []),
-        agent_trace=state.get("agent_trace", []),
-        citations=state.get("citations", []),
-        tool_calls=state.get("tool_calls", []),
-        comparison_table=state.get("comparison_table", []),
-        sales_draft=state.get("sales_draft"),
-        guardrail_report=state.get("guardrail_report", {}),
-        requires_human_approval=bool(state.get("requires_human_approval", False)),
-        approval_request_id=state.get("approval_request_id"),
+        response=result["response"],
+        intent=result["intent"],
+        mode=result["mode"],
+        llm_provider=result["llm_provider"],
+        extracted_context=result["extracted_context"],
+        missing_information=result["missing_information"],
+        agent_trace=[],
+        citations=result["citations"],
+        tool_calls=result["tools_used"],
+        comparison_table=result["comparison_table"],
+        sales_draft=followup_draft,
+        guardrail_report={**result["support_check"], "warnings": result["warnings"]},
+        requires_human_approval=bool(result["requires_review"]),
+        approval_request_id=followup_draft.get("approval_request_id") if followup_draft else None,
     )
 
 

@@ -1,4 +1,4 @@
-"""Product catalog, structured comparison, and demonstration premium estimate endpoints."""
+"""Product catalog and comparison endpoints."""
 
 from typing import List
 
@@ -8,14 +8,8 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import verify_api_access
 from app.database.session import get_db
 from app.models.entities import Product
-from app.schemas.api_schemas import (
-    PremiumEstimateRequest,
-    PremiumEstimateResponse,
-    ProductCompareRequest,
-    ProductCompareResponse,
-    ProductOut,
-)
-from app.tools.insurance_tools import calculate_premium_estimate, compare_insurance_products
+from app.schemas.api_schemas import ProductCompareRequest, ProductCompareResponse, ProductOut
+from app.tools.insurance_tools import compare_products
 
 router = APIRouter(prefix="/api/products", tags=["Products & Comparison"], dependencies=[Depends(verify_api_access)])
 
@@ -37,16 +31,8 @@ def get_product(product_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/compare", response_model=ProductCompareResponse)
-def compare_products(payload: ProductCompareRequest, db: Session = Depends(get_db)):
-    res = compare_insurance_products(db, payload.product_ids)
+def compare_selected_products(payload: ProductCompareRequest, db: Session = Depends(get_db)):
+    res = compare_products(db, payload.product_ids)
     if not res["success"]:
         raise HTTPException(status_code=400, detail=res["error"])
     return ProductCompareResponse(**res["data"])
-
-
-@router.post("/estimate-premium", response_model=PremiumEstimateResponse)
-def estimate_premium(payload: PremiumEstimateRequest, db: Session = Depends(get_db)):
-    res = calculate_premium_estimate(db, payload.model_dump())
-    if not res["success"]:
-        raise HTTPException(status_code=400, detail=res["error"])
-    return PremiumEstimateResponse(**res["data"])

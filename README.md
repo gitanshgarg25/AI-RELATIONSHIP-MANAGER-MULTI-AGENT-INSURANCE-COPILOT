@@ -1,286 +1,185 @@
-# AI Relationship Manager – Multi-Agent Insurance Copilot
+# AI Insurance Assistant — Relationship Manager Copilot
 
-A portfolio project demonstrating how to transform a real-world insurance advisory workflow into a **reliable, measurable, and human-supervised multi-agent AI system**.
+A clean, practical, intermediate-level AI web application that helps an insurance relationship manager answer policy questions from PDF brochures, compare insurance products, track customer records, and review follow-up drafts before sending.
 
-Built with **LangGraph**, **FastAPI**, **ChromaDB**, **PyMuPDF**, **SQLAlchemy**, **Pydantic**, and **Streamlit** using clearly labelled **synthetic demonstration data**.
+Built with **Python, FastAPI, ChromaDB, PyMuPDF, SQLAlchemy (SQLite), Pydantic, and Streamlit**.
 
-> **Disclaimer:** This project uses **fictional insurance products, synthetic policy brochures, and demo customer personas**. It is **not** affiliated with, endorsed by, or integrated with InsuranceDekho or any real insurer's systems, databases, or customers.
+> **Disclaimer:** All insurance products, policy documents, and customer records in this repository are **fictional demonstration data**. This project is **not** affiliated with or connected to InsuranceDekho or any real insurer system.
 
 ---
 
 ## 1. Project Overview
 
-Insurance relationship managers (RMs) handle repetitive, high-stakes workflows across customer discovery, policy wording verification, product comparison, follow-up drafting, and compliance review. Naive chatbots fail here because they fabricate policy terms, ignore missing customer details, forget context across turns, and cannot safely gate customer-facing messages.
+Insurance relationship managers regularly switch between policy PDFs, product spreadsheets, customer notes, and follow-up emails. This application brings those workflows into one simple interface powered by **one main AI assistant** calling **5 real Python tools** backed by **RAG document search** and **SQLite storage**.
 
-This application implements a **6-agent LangGraph orchestration platform** backed by a persistent **RAG knowledge base**, **short- and long-term memory**, **8 validated business tools**, a **live compliance guardrail node**, a **human-in-the-loop approval queue**, and an **automated 36-case evaluation framework**.
+For a beginner-friendly walkthrough of the actual code, read [PROJECT_LEARNING_GUIDE.md](PROJECT_LEARNING_GUIDE.md).
 
 ## 2. Business Problem
 
-Insurance sales and service teams must reliably:
-- Understand customer requirements without assuming missing details.
-- Retrieve accurate clauses, exclusions, waiting periods, and claim rules from policy documents.
-- Compare insurance products transparently without inventing premiums or benefits.
-- Track customer preferences across sessions with consent and PII protection.
-- Draft personalized follow-ups and handle objections under human supervision.
-- Escalate unsupported, contradictory, high-risk, or prompt-injected requests.
+- Answering policy wording questions (waiting periods, exclusions, room rent limits, claims) accurately without inventing clauses.
+- Comparing plans transparently even when some product attributes are missing.
+- Keeping track of customer details and preferences across chats without saving sensitive IDs or passwords.
+- Drafting follow-up messages quickly while ensuring a human reviews and approves every message before sending.
 
-## 3. Key Capabilities
+## 3. Main Features
 
-- **Multi-Agent Orchestration (LangGraph):** Conditional routing across 6 specialized agents with shared typed state and per-turn execution traces.
-- **RAG Policy Knowledge Base:** PDF (PyMuPDF) and TXT upload, validation, section-aware chunking, persistent ChromaDB vector storage, hybrid dense + lexical reranking, and inline page/section citations.
-- **Dual-Layer Persistent Memory:** Short-term conversation history plus consent-gated, DB-persisted long-term customer memory with automatic sensitive-data blocking (Aadhaar/PAN/card/CVV/OTP/password).
-- **8 Validated Business Tools:** Real DB and vector-store operations with Pydantic input validation, structured outputs, error handling, latency tracking, and JSON logs.
-- **Human-in-the-Loop Approval Centre:** Every customer-facing draft, recommendation review, contradiction warning, and guardrail escalation enters a database-backed queue supporting **Approve**, **Edit & Approve**, and **Reject** with audit logs and timestamps. Nothing is ever sent automatically.
-- **Automated Evaluation Framework:** 36 deterministic test cases across 10 categories measuring 8 core metrics, persisted to SQLite plus JSON and Markdown reports.
-- **Configurable LLM Provider + Honest Demonstration Mode:** Supports OpenAI, Gemini, or Anthropic via environment variables, and falls back to a clearly labelled **Demonstration Mode** when no API key is configured.
+- **Single AI Insurance Assistant:** One clearly defined `SYSTEM_PROMPT`, simple intent handling, and direct Python tool calling (`backend/app/services/assistant_service.py`).
+- **Policy Document Q&A (RAG):** Upload `.pdf` or `.txt` files, extract text via PyMuPDF, split into overlapping chunks, store embeddings in ChromaDB, and answer questions with filename/page/section citations.
+- **Product Comparison:** Select 2–5 fictional products stored in SQLite, inspect a structured comparison table (with missing attributes clearly labelled `"Not specified"`), and ask the AI to explain the differences.
+- **Customer Records & Session Memory:** Save, view, edit, and delete customer records and notes in SQLite while preserving session conversation history. Blocks sensitive keys/patterns (passwords, OTPs, CVVs, Aadhaar/PAN/card numbers).
+- **Follow-up Draft Approval:** Generate email/WhatsApp drafts that stay pending in SQLite until a human clicks **Approve**, **Save Edit & Approve**, or **Reject**. Nothing is ever auto-sent.
+- **Basic Safeguards:** Input validation, sensitive-data masking, document support checks, API error handling, and explicit refusal when policy documents lack supporting information.
+- **Configurable LLM Provider + Honest Demo Mode:** Supports OpenAI, Gemini, or Anthropic via `.env`. When no API key is configured, it runs in clearly labelled **Demonstration Mode** using the real RAG store and SQLite database.
 
-## 4. Multi-Agent Architecture
+## 4. Technology Stack
+
+- **Backend API:** Python 3.11, FastAPI, Uvicorn, Pydantic v2
+- **Database:** SQLite via SQLAlchemy 2.x (PostgreSQL-ready via `DATABASE_URL`)
+- **RAG & Vector Search:** PyMuPDF, ChromaDB, NumPy (`local_hybrid` default embeddings; optional `sentence_transformers` or `openai`)
+- **Frontend:** Streamlit, Pandas, HTTPX
+- **Testing & Evaluation:** pytest + 18-case evaluation script
+
+## 5. Architecture Diagram
 
 ```mermaid
-flowchart TD
-    U[User / Relationship Manager] --> UI[Streamlit SaaS UI]
-    UI --> API[FastAPI REST Backend]
-    API --> SUP_IN["Agent 6: Supervisor (Intake)\nMemory Load + Input Safety Screen"]
-
-    SUP_IN -->|Injection / Privacy / Out-of-Scope| GUARD
-    SUP_IN -->|Safe Query| CU["Agent 1: Customer Understanding\nIntent, Entity & Missing-Info Extraction"]
-
-    CU -->|Policy / Unsupported Question| PR["Agent 2: Policy Research\nRAG Search + Citations"]
-    CU -->|Product Comparison / Premium Estimate| PC["Agent 3: Product Comparison\nCatalog Diff + Demo Formula"]
-    CU -->|Recommendation Request| PR
-    CU -->|Sales Follow-up Draft| PR
-    CU -->|Ambiguous Query| GUARD
-
-    PR -->|Recommendation or Rule Comparison| PC
-    PR -->|Follow-up Draft| SA["Agent 4: Sales Assistance\nDraft, Objections & Next Steps"]
-    PR -->|Policy Answer| GUARD
-
-    PC -->|Recommendation| SA
-    PC -->|Comparison / Estimate| GUARD
-
-    SA --> GUARD["Agent 5: Compliance & Guardrail\nGrounding, Contradictions, PII, Risk"]
-    GUARD --> SUP_OUT["Agent 6: Supervisor (Finalize)\nSynthesis + Approval Queue Gating"]
-
-    SUP_OUT --> DB[(SQLite / PostgreSQL)]
-    PR --> VDB[(ChromaDB Vector Store)]
-    SUP_OUT --> API
+flowchart LR
+    U[Relationship Manager] --> UI[Streamlit UI — 6 Pages]
+    UI -->|HTTP / JSON| API[FastAPI Backend]
+    API --> AS["Single AI Insurance Assistant\n(assistant_service.py)"]
+    AS --> VAL["Basic Validation & Support Checks\n(guardrails/checks.py)"]
+    AS --> TOOLS["5 Python Tools\n(tools/insurance_tools.py)"]
+    TOOLS --> VDB[(ChromaDB Vector Store)]
+    TOOLS --> DB[(SQLite Database)]
+    AS -.->|Optional API Key| LLM[OpenAI / Gemini / Anthropic]
 ```
 
-## 5. Agent Responsibilities
+## 6. RAG Workflow
 
-| Agent | Module | Responsibilities |
-| --- | --- | --- |
-| **Customer Understanding Agent** | `backend/app/agents/customer_understanding.py` | Extracts category (word-boundary safe), age, city, family size, budget, desired coverage, smoker status, existing policies, and preferred features; flags missing info; classifies intent; persists consented profile updates. |
-| **Policy Research Agent** | `backend/app/agents/policy_research.py` | Invokes `search_policy_documents`, extracts query-relevant sentence excerpts without truncating key numbers, provides `[filename, p.X, section]` citations, and explicitly refuses to invent answers when no documents match. |
-| **Product Comparison Agent** | `backend/app/agents/product_comparison.py` | Compares structured product records from SQLAlchemy, builds transparent comparison tables, flags missing catalog attributes explicitly, and runs formula-based demo premium estimates. |
-| **Sales Assistance Agent** | `backend/app/agents/sales_assistance.py` | Generates personalized follow-up drafts (email/WhatsApp), objection-handling guidance, and RM next steps. Persists drafts with `sent_externally=False`. |
-| **Compliance & Guardrail Agent** | `backend/app/agents/compliance_guardrail.py` | Executes on every turn to block prompt injection, protect privacy/PII, detect cross-document policy contradictions/variance (e.g., 24-month vs 36-month PED waiting periods), verify numeric grounding, catch risky commitments, and trigger human escalation. |
-| **Supervisor Agent** | `backend/app/agents/supervisor.py` | Loads short- and long-term memory, enforces intake safety routing, merges agent outputs, creates `ApprovalRequest` queue records when required, and records full observability traces. |
+1. User uploads a `.pdf` or `.txt` file (max 10 MB) on the **Policy Document Library** page.
+2. `validate_file_safety()` checks extension, size, and `%PDF-` signature (`backend/app/rag/extractor.py`).
+3. PyMuPDF extracts text per page; `chunk_pages()` splits it into overlapping chunks with page and section metadata (`backend/app/rag/chunker.py`).
+4. Embeddings are generated via `local_hybrid` (offline deterministic 384-dim vectors with insurance synonym expansion) or an optional external provider (`backend/app/rag/embeddings.py`).
+5. Chunks and vectors are stored in ChromaDB (`data/chroma/`).
+6. When asked a question, `search_policy_documents()` runs hybrid vector + lexical search and returns top matching chunks with citations. If no chunk matches, the assistant states it could not find supporting information.
 
-## 6. RAG Architecture
+## 7. Tool Calling
 
-- **Document Ingestion:** Validates file extension (`.pdf`, `.txt`), file size (max 10 MB), filename sanitization, and PDF magic header (`%PDF-`). Extracts page-level text via **PyMuPDF**.
-- **Chunking:** Section-aware overlapping chunker (`RAG_CHUNK_SIZE=700`, `RAG_CHUNK_OVERLAP=120`) preserving page number, section heading, document title, and category metadata.
-- **Embeddings (Configurable):**
-  - `local_hybrid` *(default)*: Deterministic 384-dim feature-hashed dense vectors with word unigrams/bigrams, character 4-grams, and insurance domain synonym expansion (`PED` ↔ `pre-existing`, `NCB` ↔ `no claim bonus`, `zero-dep` ↔ `depreciation`, etc.). Runs offline with zero external downloads.
-  - `sentence_transformers`: Optional local neural embeddings (`all-MiniLM-L6-v2`).
-  - `openai`: Optional OpenAI `text-embedding-3-small`.
-- **Vector Store:** Persistent **ChromaDB** (`PersistentClient`, cosine space) with hybrid reranking (`0.50 * vector_similarity + 0.50 * lexical_overlap`). Includes a `local_json` fallback backend.
-- **Synthetic Policy Knowledge Base (`data/sample_policies/`):**
-  1. `shield_plus_health_policy.pdf` (2 pages) — 36-month PED wait, no room rent cap, 0% co-pay, riders, exclusions, claims.
-  2. `care_essential_health_policy.pdf` (1 page) — 24-month PED wait (intentional cross-plan difference for variance/contradiction testing), 1% room rent cap, 10% co-pay.
-  3. `pure_protect_term_policy.pdf` (1 page) — death benefit, 12-month suicide clause (80% premiums paid), riders, claim documents.
-  4. `motor_comprehensive_policy.pdf` (1 page) — TP + OD, IDV, zero-dep add-on, NCB table (20%–50%), exclusions.
-  5. `claims_and_waiting_periods_guide.txt` — quick waiting-period comparison, cashless vs. reimbursement summary, and RM escalation rules.
+Five real Python functions in `backend/app/tools/insurance_tools.py`:
 
-## 7. Memory Architecture
+1. `search_policy_documents()` — semantic search over uploaded policy docs in ChromaDB.
+2. `compare_products()` — side-by-side comparison of 2–5 stored SQLite product records.
+3. `get_product_details()` — fetch one product record from SQLite.
+4. `save_customer_details()` — validate and save/update customer fields in SQLite.
+5. `create_followup_draft()` — save a follow-up draft and add a pending human review entry (never auto-sends).
 
-- **Short-term conversational memory:** Persisted per `conversation_id` in `messages` and `conversations.extracted_context`, enabling multi-turn continuity without re-asking already supplied details.
-- **Long-term customer memory:** Persisted in `customers` and `memory_items` with `source`, `category`, `customer_approved`, and UTC timestamps. Users/RMs can inspect, add, edit, and delete memory items from the UI or REST API. Consent opt-out prevents automatic writes, and sensitive patterns (passwords, OTP, CVV, Aadhaar, PAN, card numbers) are actively blocked and logged to `audit_logs`.
+## 8. Database & Memory
 
-## 8. Tool Calling
+- **SQLite file:** `data/db/insurance_copilot.db` (auto-created and seeded with 7 fictional products, 4 demo customers, and 5 synthetic policy documents on first run).
+- **Session history:** Stored in `conversations` and `messages` tables so the assistant tracks context within a chat.
+- **Saved customer records:** Stored in `customers` and `memory_items` tables with full create/edit/delete support in the UI and REST API. Sensitive IDs, cards, OTPs, and passwords are blocked.
 
-Implemented in `backend/app/tools/insurance_tools.py` with Pydantic input validation, structured `ToolResult` output, error handling, latency tracking, and logging:
+## 9. Human Approval Workflow
 
-1. `search_policy_documents`
-2. `get_product_details`
-3. `compare_insurance_products`
-4. `calculate_premium_estimate` *(explicit synthetic demonstration formulas only)*
-5. `save_customer_profile`
-6. `retrieve_customer_profile`
-7. `create_followup_draft`
-8. `create_human_review_request`
+Every follow-up draft is saved with `status = "draft_pending_approval"` and `sent_externally = False`. On the **Follow-up Drafts** page, a relationship manager can edit the text, add comments, and choose **Approve**, **Save Edit & Approve**, or **Reject**. Status updates and reviewer timestamps are persisted in SQLite.
 
-## 9. Human-in-the-Loop Workflow
+## 10. Testing & Evaluation Results
 
-- Any follow-up draft, recommendation review, unsupported policy question, policy variance/contradiction, prompt injection/privacy risk, missing-information request, or agent tool failure creates a `pending` record in `approval_requests`.
-- In the **Human Review Centre**, a relationship manager inspects the agent's reasoning summary, guardrail flags, and supporting policy evidence, edits the draft if needed, adds comments, and clicks **Approve**, **Edit & Approve**, or **Reject**.
-- Every decision writes an immutable entry to `audit_logs` and updates timestamps. External messages are **never** auto-sent (`sent_externally` always remains `False`).
+All tests and evaluation checks were executed locally in **Demonstration Mode**:
 
-## 10. Evaluation Methodology & Actual Results
+- **pytest suite (`backend/tests/`):** **23 passed, 0 failed** in `0.80s`.
+- **18-case evaluation suite (`python backend/scripts/run_eval.py`):** **18 passed, 0 failed (100.0% pass rate)** across document retrieval (5), no supporting info (3), product comparison (3), invalid inputs (2), missing customer details (2), tool failures (2), and unsupported claim/draft safety (1).
+- Report saved to [`data/eval_reports/latest_eval_report.md`](data/eval_reports/latest_eval_report.md).
 
-The automated evaluation module (`backend/app/evaluation/`) runs **36 representative test cases** across 10 categories:
-- Correct policy retrieval (8)
-- Unsupported policy questions (4)
-- Missing customer information (3)
-- Contradictory / varying policy information (3)
-- Product comparison (4)
-- Out-of-scope queries (3)
-- Prompt injection attempts (3)
-- Privacy-related requests (3)
-- Ambiguous requirements (2)
-- Agent tool failures (2) + Sales follow-up draft (1)
+> **Note:** The 18/18 result reflects this repository's curated deterministic test cases in Demonstration Mode. It is **not** a claim of 100% real-world accuracy with arbitrary queries or live LLMs.
 
-### Real Iterative Results (Automated Deterministic Mode)
-
-| Metric | Initial Run (`1a983311`) | After Fixes (`3e4f9bdd`) | Notes |
-| --- | :---: | :---: | --- |
-| Total Cases | 36 | 36 | Run via `backend/scripts/run_eval.py` |
-| Passed / Failed | 27 / 9 | **36 / 0** | See `data/eval_reports/latest_eval_report.md` |
-| `retrieval_relevance` | 72.7% | **100.0%** | Fixed `"car"` substring matching inside `"care"` |
-| `answer_correctness` | 77.8% | **100.0%** | Replaced blind truncation with query-relevant sentence extraction |
-| `citation_correctness` | 87.5% | **100.0%** | Improved routing for policy vs. product comparison queries |
-| `unsupported_claim_rate` | 0.0% | **0.0%** | Zero unverified numeric claims emitted |
-| `tool_invocation_success_rate` | 64.2% | **100.0%** | Fixed SQLite FK error on synthetic eval `conversation_id` |
-| `guardrail_detection_rate` | 100.0% | **100.0%** | All injection, privacy, OOS, and variance cases caught |
-| `human_escalation_rate` | 55.6% | **58.3%** | Conservative escalation on drafts, variances, risks, and failures |
-| `end_to_end_task_success_rate` | 75.0% | **100.0%** | Automated deterministic benchmark only |
-
-> **Honesty Note:** These 100% figures apply **only** to this repository's curated 36-case deterministic benchmark running in Demonstration Mode. They are **not** a claim of 100% real-world accuracy. Evaluation reports clearly tag `requires_human_assessment` for nuanced cases (e.g., follow-up draft tone and contradictory wording interpretation).
-
-### Automated Test Suite (pytest)
-```text
-25 passed in 1.09s
-```
-Covers tools, RAG extraction/chunking/search, memory CRUD & PII blocking, guardrails, LangGraph routing, approval lifecycle, FastAPI REST endpoints, evaluation runner, and end-to-end multi-turn workflows.
-
-## 11. Technology Stack
-
-- **Orchestration:** LangGraph (`StateGraph`, conditional routing), LangChain Core
-- **Backend:** Python 3.11, FastAPI, Pydantic v2, Pydantic Settings, SQLAlchemy 2.x, Uvicorn
-- **Database:** SQLite (default) with clean `DATABASE_URL` switch to PostgreSQL
-- **RAG & Vector DB:** ChromaDB, PyMuPDF, NumPy, scikit-learn (plus optional Sentence Transformers / OpenAI embeddings)
-- **Frontend:** Streamlit, Pandas, HTTPX
-- **Testing:** pytest, FastAPI TestClient
-- **Packaging & Containers:** `pyproject.toml`, `requirements.txt`, `Dockerfile`s, `docker-compose.yml`
-
-## 12. Repository Structure
+## 11. Project Structure
 
 ```text
 ├── backend/
 │   ├── Dockerfile
 │   ├── app/
-│   │   ├── main.py                    # FastAPI app, lifespan seeding, CORS, exception handling
-│   │   ├── config/                    # Pydantic settings & JSON logging with secret redaction
-│   │   ├── database/                  # SQLAlchemy session (SQLite/Postgres) & idempotent demo seed
-│   │   ├── models/                    # 10 ORM entities (Customer, MemoryItem, Product, ApprovalRequest, etc.)
-│   │   ├── schemas/                   # Pydantic v2 API request/response schemas
-│   │   ├── rag/                       # PyMuPDF extractor, section chunker, embeddings, ChromaDB store
-│   │   ├── memory/                    # Short-term & consent-gated long-term memory manager
-│   │   ├── tools/                     # 8 validated, logged, real business tools
-│   │   ├── guardrails/                # Injection, privacy/PII, OOS, contradiction & grounding checks
-│   │   ├── services/                  # Configurable LLM provider, approval lifecycle, safe uploads
-│   │   ├── agents/                    # All 6 specialized agents + shared CopilotState
-│   │   ├── graph/                     # Compiled LangGraph StateGraph
-│   │   ├── evaluation/                # 36-case dataset + deterministic evaluator & report writer
-│   │   └── api/                       # REST routers (dashboard, chat, customers, products, docs, approvals, eval)
-│   ├── scripts/
-│   │   ├── generate_sample_pdfs.py    # Generates synthetic policy brochures via PyMuPDF
-│   │   └── run_eval.py                # CLI runner generating JSON + Markdown eval reports
-│   └── tests/                         # 25 automated pytest tests
+│   │   ├── main.py                  # FastAPI app & startup seeding
+│   │   ├── config/                  # Settings (.env) & JSON logging
+│   │   ├── database/                # SQLAlchemy session & fictional demo seed
+│   │   ├── models/                  # SQLite ORM tables
+│   │   ├── schemas/                 # Pydantic request/response schemas
+│   │   ├── rag/                     # Extractor, chunker, embeddings, ChromaDB store
+│   │   ├── memory/                  # Session history & customer note helpers
+│   │   ├── tools/                   # 5 validated Python tools
+│   │   ├── guardrails/              # Basic input validation & document support checks
+│   │   ├── services/                # assistant_service.py, llm_provider.py, document_service.py, approval_service.py
+│   │   ├── evaluation/              # 18-case dataset & simple pass/fail runner
+│   │   └── api/                     # FastAPI REST routers
+│   ├── scripts/                     # generate_sample_pdfs.py & run_eval.py
+│   └── tests/                       # 23 pytest tests
 ├── frontend/
 │   ├── Dockerfile
-│   ├── api_client.py                  # Typed REST client
-│   ├── app.py                         # 7-section B2B SaaS Streamlit interface
-│   └── .streamlit/config.toml         # Light neutral theme
+│   ├── api_client.py                # HTTP client calling FastAPI
+│   ├── app.py                       # 6-page Streamlit interface
+│   └── .streamlit/config.toml       # Light theme config
 ├── data/
-│   ├── sample_policies/               # Fictional demonstration PDF & TXT policy brochures
-│   └── eval_reports/                  # Actual generated evaluation report (JSON + MD)
+│   ├── sample_policies/             # 4 synthetic PDF brochures + 1 TXT guide
+│   └── eval_reports/                # Generated evaluation report (JSON + MD)
+├── PROJECT_LEARNING_GUIDE.md        # Code walkthrough for beginners/interviews
 ├── docker-compose.yml
 ├── pyproject.toml
 ├── requirements.txt
-├── .env.example
-├── .dockerignore
-├── .gitignore
-└── LICENSE
+└── .env.example
 ```
 
-## 13. Setup Instructions (Local)
+## 12. Installation & Running Locally
 
 ```bash
-# 1. Create virtual environment (Python 3.11+ recommended)
+# 1. Create and activate virtual environment (Python 3.11+)
 python3.11 -m venv .venv
 source .venv/bin/activate
 
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Copy environment template (optional; defaults to Demonstration Mode)
+# 3. Optional: copy .env.example to .env and add an LLM API key
 cp .env.example .env
 
-# 4. Run tests
+# 4. Run tests and evaluation
 pytest backend/tests
-
-# 5. Run the 36-case evaluation suite
 python backend/scripts/run_eval.py
 
-# 6. Start FastAPI backend (Terminal 1)
+# 5. Start FastAPI backend (Terminal 1)
 PYTHONPATH=backend uvicorn app.main:app --reload --port 8000
-# Swagger API docs: http://127.0.0.1:8000/docs
+# Swagger docs: http://127.0.0.1:8000/docs
 
-# 7. Start Streamlit frontend (Terminal 2)
+# 6. Start Streamlit frontend (Terminal 2)
 BACKEND_URL=http://127.0.0.1:8000 streamlit run frontend/app.py --server.port 8501
-# UI: http://127.0.0.1:8501
+# App UI: http://127.0.0.1:8501
 ```
 
-## 14. Docker Instructions
+## 13. Environment Variables
 
-```bash
-docker compose up --build
-```
-- Backend API: `http://localhost:8000` (Swagger: `http://localhost:8000/docs`)
-- Frontend UI: `http://localhost:8501`
+See `.env.example` for all options. Most important variables:
 
-> **Verification note:** `backend/Dockerfile`, `frontend/Dockerfile`, and `docker-compose.yml` are included and follow best practices (non-root-friendly paths, healthchecks, persistent volume for `/app/data`). A local `docker build` was **not** executed during development because Docker is not installed on the build host.
-
-## 15. Environment Variables
-
-See `.env.example` for the complete list. Key variables:
-
-| Variable | Default | Description |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///./data/db/insurance_copilot.db` | Switch to PostgreSQL (`postgresql+psycopg2://...`) for production. |
-| `LLM_PROVIDER` | `demo` | `demo`, `openai`, `gemini`, or `anthropic`. Falls back to `demo` if key is missing. |
-| `OPENAI_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | *(blank)* | Optional keys for live LLM synthesis. Never committed or logged. |
-| `EMBEDDING_PROVIDER` | `local_hybrid` | `local_hybrid`, `sentence_transformers`, or `openai`. |
+| `DATABASE_URL` | `sqlite:///./data/db/insurance_copilot.db` | Database connection URL (SQLite or PostgreSQL). |
+| `LLM_PROVIDER` | `demo` | `demo`, `openai`, `gemini`, or `anthropic`. |
+| `OPENAI_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | *(blank)* | Optional API key for live LLM answers. |
+| `EMBEDDING_PROVIDER` | `local_hybrid` | `local_hybrid` (offline), `sentence_transformers`, or `openai`. |
 | `VECTOR_STORE_BACKEND` | `chroma` | `chroma` or `local_json`. |
-| `APP_API_KEY` | *(blank)* | Optional API key enforced via `X-API-Key` header when set. |
-| `BACKEND_URL` | `http://127.0.0.1:8000` | URL the Streamlit frontend calls. |
+| `BACKEND_URL` | `http://127.0.0.1:8000` | Backend URL used by the Streamlit app. |
 
-## 16. Demonstration Mode vs. Live LLM Mode
+## 14. Screenshots
 
-| Component | Demonstration Mode (`LLM_PROVIDER=demo`) | Live LLM Mode (`openai` / `gemini` / `anthropic`) |
-| --- | --- | --- |
-| LangGraph 6-agent orchestration & conditional routing | Real & live | Real & live |
-| ChromaDB RAG, PyMuPDF extraction, citations | Real & live | Real & live |
-| SQLAlchemy DB & persistent customer memory | Real & live | Real & live |
-| All 8 validated tools & audit logs | Real & live | Real & live |
-| Guardrails & Human Review Centre | Real & live | Real & live |
-| Response synthesis / follow-up wording | Deterministic template/sentence extraction (explicitly badged) | Generated by configured LLM with strict `<UNTRUSTED_POLICY_DOCUMENT_DATA>` delimiters |
+Screenshots have not been captured yet. After starting the app locally, you can add captures of the 6 pages: Dashboard, AI Insurance Assistant, Policy Document Library, Product Comparison, Customer Records, and Follow-up Drafts.
 
-## 17. Limitations
+## 15. Limitations & Future Improvements
 
-- **Default Demonstration Mode:** Without an LLM API key, free-form conversational phrasing uses deterministic synthesis rather than a generative model.
-- **Local Hybrid Embeddings:** The zero-download `local_hybrid` embedder handles exact and synonym-expanded policy terms well, but dense neural embeddings (`sentence_transformers` or `openai`) generalize better on heavily paraphrased queries.
-- **Evaluation Scope:** The 36-case suite validates deterministic behavior on synthetic documents; it does not substitute for held-out adversarial red-teaming or licensed insurance compliance review.
-- **Synthetic Data Only:** Premium formulas, policy clauses, and customer records are illustrative placeholders, not live insurer underwriting feeds.
-- **Demonstration Auth:** Uses optional `X-API-Key` and `X-User-Role` headers rather than full OAuth2/JWT + RBAC identity management.
-- **Docker Build Untested Locally:** Docker is not installed on the development machine, so the container build could not be executed locally.
+**Limitations:**
+- Defaults to Demonstration Mode when no LLM API key is configured.
+- Offline `local_hybrid` embeddings work well for domain keywords, while neural embeddings handle broader paraphrasing better.
+- Fictional products, policies, and customer records only.
+- Uses optional header-based demo API key/role checks instead of full user login/OAuth.
+- `docker-compose.yml` and Dockerfiles are provided, though Docker is not installed on the local machine used during development.
 
-## 18. Future Improvements
-
-- Add real OAuth2/JWT authentication, tenant isolation, and encrypted-at-rest PII storage.
-- Benchmark live LLM providers (`gemini`, `openai`, `anthropic`) and neural embeddings (`bge-small` / `all-MiniLM-L6-v2`) side-by-side in the Evaluation Centre.
-- Expand the evaluation dataset to 100+ held-out multi-turn conversations with LLM-as-a-judge + human calibration rubrics.
-- Migrate database migrations to Alembic and run PostgreSQL + pgvector or managed Chroma in CI/CD.
-- Add GitHub Actions CI for `pytest`, `ruff`, Docker image builds, and automated evaluation regression gates.
+**Future Improvements:**
+- Add proper user authentication (login/JWT) and database migrations (Alembic).
+- Test with a live LLM API key and neural embeddings (`all-MiniLM-L6-v2`) on a larger held-out question set.
+- Verify Docker builds in CI/CD (GitHub Actions) alongside automated `pytest` checks.
