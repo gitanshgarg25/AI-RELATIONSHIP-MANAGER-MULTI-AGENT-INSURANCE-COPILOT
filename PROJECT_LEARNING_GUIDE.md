@@ -132,7 +132,7 @@ Look at **`backend/app/guardrails/checks.py`** and **`backend/app/services/assis
 ```bash
 source .venv/bin/activate
 
-# 1. Run all 23 automated pytest tests
+# 1. Run all 25 automated pytest tests
 pytest backend/tests
 
 # 2. Run the 18-case evaluation script (updates data/eval_reports/latest_eval_report.md)

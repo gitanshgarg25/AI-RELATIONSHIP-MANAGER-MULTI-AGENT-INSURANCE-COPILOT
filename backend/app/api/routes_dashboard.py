@@ -26,7 +26,11 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
     store = get_vector_store()
     latest_eval = db.query(EvaluationRun).order_by(EvaluationRun.created_at.desc()).first()
     recent_approvals = (
-        db.query(ApprovalRequest).order_by(ApprovalRequest.created_at.desc()).limit(5).all()
+        db.query(ApprovalRequest)
+        .filter(ApprovalRequest.status == "pending")
+        .order_by(ApprovalRequest.created_at.desc())
+        .limit(5)
+        .all()
     )
 
     return DashboardSummaryOut(

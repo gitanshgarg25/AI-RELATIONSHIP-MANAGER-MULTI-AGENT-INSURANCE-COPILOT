@@ -125,7 +125,7 @@ def save_and_index_upload(
     target = Path(cfg.upload_dir) / f"{uuid.uuid4().hex[:8]}_{safe_name}"
     target.write_bytes(content_bytes)
     try:
-        return index_document_file(
+        record = index_document_file(
             db=db,
             file_path=target,
             title=title,
@@ -135,6 +135,10 @@ def save_and_index_upload(
             settings=cfg,
             display_filename=safe_name,
         )
+        # Avoid keeping duplicate uploaded copies on disk when content hash matched an existing record
+        if Path(record.storage_path).resolve() != target.resolve() and target.exists():
+            target.unlink(missing_ok=True)
+        return record
     except Exception:
         if target.exists():
             target.unlink(missing_ok=True)

@@ -375,6 +375,9 @@ def ask_insurance_assistant(
                 mode = llm_mode
                 response_parts.append(llm_reply)
             else:
+                if llm_mode == "demonstration_fallback":
+                    mode = llm_mode
+                    warnings.append("Live LLM call failed; fell back to deterministic Demonstration Mode.")
                 bullets = [
                     f"- **{p['title']}** (`{p['document_name']}`, p.{p['page']}, *{p['section']}*): "
                     f"{_best_sentences(p['passage'], safe_message)}"

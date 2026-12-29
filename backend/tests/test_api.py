@@ -19,6 +19,7 @@ def test_api_core_endpoints(db_session, vector_store, monkeypatch):
         client = TestClient(app)
 
         assert client.get("/health").status_code == 200
+        assert client.get("/health").json()["version"] == client.get("/openapi.json").json()["info"]["version"]
         assert client.get("/openapi.json").status_code == 200
 
         dash = client.get("/api/dashboard/summary")

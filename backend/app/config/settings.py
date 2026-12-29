@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     # Application
-    app_name: str = "AI Relationship Manager – Multi-Agent Insurance Copilot"
+    app_name: str = "AI Insurance Assistant – Relationship Manager Copilot"
     app_env: Literal["development", "staging", "production", "test"] = "development"
     debug: bool = False
     log_level: str = "INFO"

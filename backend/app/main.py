@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for AI Relationship Manager – Multi-Agent Insurance Copilot."""
+"""FastAPI application entrypoint for AI Insurance Assistant – Relationship Manager Copilot."""
 
 from contextlib import asynccontextmanager
 
@@ -75,7 +75,7 @@ def health_check():
     return {
         "status": "ok",
         "service": settings.app_name,
-        "version": "1.0.0",
+        "version": app.version,
         "llm_mode": "demonstration" if settings.is_demo_mode else f"live_llm:{settings.effective_llm_provider}",
         "embedding_provider": settings.embedding_provider,
         "vector_store_backend": settings.vector_store_backend,

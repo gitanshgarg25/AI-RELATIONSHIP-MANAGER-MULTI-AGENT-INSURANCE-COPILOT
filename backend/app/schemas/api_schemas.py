@@ -140,29 +140,6 @@ class ProductCompareResponse(BaseModel):
     notice: str
 
 
-class PremiumEstimateRequest(BaseModel):
-    product_id: str
-    age: int = Field(ge=18, le=80)
-    sum_insured_inr: float = Field(gt=0)
-    family_size: int = Field(default=1, ge=1, le=10)
-    smoker: bool = False
-    city_tier: Literal["tier1", "tier2", "tier3"] = "tier1"
-    vehicle_age_years: Optional[int] = Field(default=None, ge=0, le=20)
-    vehicle_idv_inr: Optional[float] = Field(default=None, gt=0)
-
-
-class PremiumEstimateResponse(BaseModel):
-    product_id: str
-    product_name: str
-    category: str
-    estimated_annual_premium_inr: float
-    estimated_monthly_inr: float
-    formula_used: str
-    assumptions: List[str]
-    is_estimate_only: bool = True
-    disclaimer: str
-
-
 # ---------------------------------------------------------------------------
 # Documents & RAG
 # ---------------------------------------------------------------------------

@@ -86,7 +86,7 @@ Every follow-up draft is saved with `status = "draft_pending_approval"` and `sen
 
 All tests and evaluation checks were executed locally in **Demonstration Mode**:
 
-- **pytest suite (`backend/tests/`):** **23 passed, 0 failed** in `0.80s`.
+- **pytest suite (`backend/tests/`):** **25 passed, 0 failed** in `0.99s` (includes real PyMuPDF PDF extraction & duplicate-cleanup test, LLM HTTP/malformed-JSON fallback test, `/health` version check, tools, memory, safeguards, approvals, API, and end-to-end workflow).
 - **18-case evaluation suite (`python backend/scripts/run_eval.py`):** **18 passed, 0 failed (100.0% pass rate)** across document retrieval (5), no supporting info (3), product comparison (3), invalid inputs (2), missing customer details (2), tool failures (2), and unsupported claim/draft safety (1).
 - Report saved to [`data/eval_reports/latest_eval_report.md`](data/eval_reports/latest_eval_report.md).
 
@@ -111,7 +111,7 @@ All tests and evaluation checks were executed locally in **Demonstration Mode**:
 │   │   ├── evaluation/              # 18-case dataset & simple pass/fail runner
 │   │   └── api/                     # FastAPI REST routers
 │   ├── scripts/                     # generate_sample_pdfs.py & run_eval.py
-│   └── tests/                       # 23 pytest tests
+│   └── tests/                       # 25 pytest tests
 ├── frontend/
 │   ├── Dockerfile
 │   ├── api_client.py                # HTTP client calling FastAPI

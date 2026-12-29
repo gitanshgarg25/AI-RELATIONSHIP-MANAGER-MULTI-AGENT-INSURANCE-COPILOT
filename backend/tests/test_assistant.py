@@ -54,3 +54,30 @@ def test_prompt_injection_and_tool_failure(db_session, vector_store):
     )
     assert failed["requires_review"] is True
     assert "tool error" in failed["response"].lower()
+
+
+def test_llm_failure_and_unexpected_response_fallback(db_session, vector_store):
+    from unittest.mock import patch
+
+    from app.config.settings import Settings
+    from app.services.llm_provider import LLMService
+
+    llm = LLMService(Settings(llm_provider="openai", openai_api_key="sk-test-only", llm_max_retries=0))
+
+    class _WeirdResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"unexpected": "payload"}
+
+    with patch("app.services.llm_provider.httpx.Client.post", return_value=_WeirdResp()):
+        out = ask_insurance_assistant(
+            db=db_session,
+            message="What is the pre-existing disease waiting period in DemoCare Shield Plus?",
+            vector_store=vector_store,
+            llm_service=llm,
+        )
+    assert out["mode"] == "demonstration_fallback"
+    assert any("fell back" in w.lower() for w in out["warnings"])
+    assert "36 months" in out["response"].lower()
