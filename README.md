@@ -168,7 +168,25 @@ See `.env.example` for all options. Most important variables:
 
 ## 14. Screenshots
 
-Screenshots have not been captured yet. After starting the app locally, you can add captures of the 6 pages: Dashboard, AI Insurance Assistant, Policy Document Library, Product Comparison, Customer Records, and Follow-up Drafts.
+All screenshots below were captured directly from the locally running Streamlit app in Demonstration Mode (fictional data).
+
+### Dashboard
+![Dashboard showing KPIs, pending drafts, and latest evaluation score](docs/screenshots/01_dashboard.png)
+
+### AI Insurance Assistant (RAG Policy Q&A with Citations)
+![AI Insurance Assistant answering a policy waiting-period question with source citations](docs/screenshots/02_ai_assistant.png)
+
+### Policy Document Library
+![Policy Document Library upload, search, and indexed documents table](docs/screenshots/03_policy_library.png)
+
+### Product Comparison
+![Side-by-side comparison of fictional health insurance plans](docs/screenshots/04_product_comparison.png)
+
+### Customer Records
+![SQLite customer record editing and notes interface](docs/screenshots/05_customer_records.png)
+
+### Follow-up Drafts & Approval
+![Human-in-the-loop follow-up draft editing and approval controls](docs/screenshots/06_followup_drafts.png)
 
 ## 15. Limitations & Future Improvements
 
